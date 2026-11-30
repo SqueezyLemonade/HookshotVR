@@ -282,6 +282,19 @@ _VR_TAN_TEXT = ("{ extern int hos_vr_tan_reader(Ctx *c, uint64_t snap, int reade
 _SITES += tuple((_off, _word, _VR_TAN_TEXT % (_d, _b, _r, _d)) for _off, _word, _r, _b, _d in _VR_TAN)
 
 
+# Restore the unmodified native vector immediately after its movement call.
+_SITES += [(0x280fb44, 0x94202843, '{ extern void hos_vr_swim_step_end(Ctx*); hos_vr_swim_step_end(c); }')]
+
+# Physical movement: native collision and attachment remain authoritative.
+_SITES += [
+    (0x280fb40, 0xf940f900, '{ extern void hos_vr_swim_step(Ctx*,uint64_t); hos_vr_swim_step(c,c->x[1]); }'),
+    (0x27cb560, 0xd503237f, '{ extern void hos_vr_climb_boost_begin(Ctx*); hos_vr_climb_boost_begin(c); }'),
+    (0x27cb610, 0xa8c27bfd, '{ extern void hos_vr_climb_boost_end(Ctx*); hos_vr_climb_boost_end(c); }'),
+    (0x27cb638, 0xd50323ff, '{ extern void hos_vr_climb_boost_end(Ctx*); hos_vr_climb_boost_end(c); }'),
+    (0x27cf6b0, 0xd503237f, '{ extern void hos_vr_climb_boost_begin(Ctx*); hos_vr_climb_boost_begin(c); }'),
+    (0x27cf7fc, 0xa8c37bfd, '{ extern void hos_vr_climb_boost_end(Ctx*); hos_vr_climb_boost_end(c); }'),
+]
+
 def sites():
     """Every Hookshot VR hook, as nx2/oot_wide.py's SITES entries"""
     return tuple(_SITES)

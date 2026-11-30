@@ -27,7 +27,7 @@ constexpr Anchored kAnchored[] = {
 };
 bool anchored_model(uint64_t vb0, uint64_t bytes) {
     for (const Anchored& a : kAnchored) if (a.vb0 == vb0 && bytes == a.matrices * 48ull) return true;
-    return stick_model(vb0, bytes) || bottle_model(vb0, bytes);
+    return codex_hammer_model(vb0,bytes) || stick_model(vb0, bytes) || bottle_model(vb0, bytes);
 }
 #include "shield_grip.inc"   // (the shield's grip, moved across its back for the left hand)
 // The held shield while guarding (VR tab Shield when guarding: 0 Arm, 1 Guard turn, 2 Fist). The game wears the shield
@@ -150,6 +150,7 @@ float aff_change(const Aff& a, const Aff& b) {   // metres, plus the largest axi
 }
 std::shared_ptr<const std::vector<float>> anchored_skin(uint64_t vb0, const std::vector<float>& raw, V3 o, uint64_t frame,
                                                         const LinkBody& body) {
+    if(codex_hammer_model(vb0,raw.size()*4ull))return codex_hammer_skin(raw,o,body.pose_seq);
     if (stick_model(vb0, raw.size() * 4ull)) return held_stick(raw, o, frame, body);   // (vr/items/deku_stick/held_stick.inc)
     if (bottle_model(vb0, raw.size() * 4ull)) return held_bottle(vb0, raw, o, frame, body);   // (vr/items/bottle/held_bottle.inc)
     std::lock_guard lk(cache_mu);

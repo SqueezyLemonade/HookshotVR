@@ -18,6 +18,11 @@ uint64_t hos_oot_vr_menu_controls(uint64_t buttons, const int32_t stick[4]) {
     static int64_t pressed_at, opened_at;
     const int64_t now = hos_now_ns();
     HookshotVrHead h;
+    if(hos_vr_hammer_grips_busy()){
+        open=pending=deflected=0;ls_was=(buttons&LS)!=0;
+        __atomic_store_n(&oot_vr_quick_open,0,__ATOMIC_RELEASE);
+        return buttons&~(LS|L);
+    }
     if (rx_option(901, 0) == 1 && rx_vr_head(&h) && h.active && h.mode == 1) return oot_vr_radial_controls(buttons);
     if (rx_option(901, 0) != 2 || !rx_vr_head(&h) || !h.active || h.mode != 1) {   /* (2: the game's quick select) */
         if (open) open = 0, __atomic_store_n(&oot_vr_quick_open, 0, __ATOMIC_RELEASE);

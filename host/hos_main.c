@@ -2128,6 +2128,7 @@ int hos_oot_opening(Ctx *c, int mode) {
 void hos_oot_lift_player(Ctx *c, uint64_t actor) {
     { extern void hos_vr_bomb_actor_update(Ctx *c, uint64_t actor); hos_vr_bomb_actor_update(c, actor); }   /* VR HOOK: bombs in the VR hands, steered in their own update */
     { extern void hos_vr_sword_actor_update(Ctx *c, uint64_t actor); hos_vr_sword_actor_update(c, actor); }   /* VR HOOK: the sword's hits where the VR blade is */
+    { extern void codex_hammer_actor_update(Ctx*,uint64_t); codex_hammer_actor_update(c,actor); }
     { extern void hos_vr_stick_actor_update(Ctx *c, uint64_t actor); hos_vr_stick_actor_update(c, actor); }   /* VR HOOK: the Deku Stick in a VR hand */
     { extern void hos_vr_put_away_actor_update(Ctx *c, uint64_t actor); hos_vr_put_away_actor_update(c, actor); }   /* VR HOOK: a put-away asked, made on Link's update (vr/items/gear/put_away_host.c) */
     { extern void hos_vr_boomerang_actor_update(Ctx *c, uint64_t actor); hos_vr_boomerang_actor_update(c, actor); }   /* VR HOOK: the Boomerang in a VR hand */
@@ -2141,6 +2142,7 @@ void hos_oot_lift_player(Ctx *c, uint64_t actor) {
     const uint64_t movement = components ? recomp_load64(c, components + 800) : 0;
     if (movement < HOS_HEAP_BASE + 0x1d50 || recomp_load64(c, movement + 24) != actor ||
         !hos_oot_is_player(c, movement - 0x1d50)) return;
+    { extern void hos_vr_physical_carry_note(Ctx*,uint64_t); hos_vr_physical_carry_note(c,actor); }
     oot_vr_note_player(c, actor);   /* (OoT VR: first-person eye anchor) */
     if (!oot_event_playing(c)) hos_oot_opening(c, 3);   /* the opening has let Link go: later events keep their own skip */
     void hos_oot_note_link(uint64_t components);   /* host/oot_high_fps.c: his driven body's target above 60 fps (here, in the
@@ -2237,9 +2239,11 @@ static void oot_build_free_view(Ctx *c, uint64_t view, uint64_t out) {
 #include "../vr/items/gear/equipment_host.c"
 #include "../vr/items/shield/guard_host.c"
 #include "../vr/items/bomb/bomb_host.c"
+#include "../vr/input/physical_state_host.c"
 #include "../vr/items/sword/sword_host.c"   /* VR HOOK: the sword's hits where the VR blade is */
 #include "../vr/items/hookshot/hookshot_host.c"
-#include "../vr/items/deku_stick/deku_stick_host.c"   /* VR HOOK: Deku Sticks in the VR hands */
+#include "../vr/items/deku_stick/deku_stick_host.c"
+#include "../vr/items/hammer/hammer_host.inc"   /* VR HOOK: physical Megaton Hammer */
 #include "../vr/items/bottle/bottle_host.c"   /* VR HOOK: bottles in the VR hands */
 #include "../vr/menu/radial_host.c"
 #include "../vr/items/gear/put_away_host.c"   /* VR HOOK: putting away what Link holds with the game's own call */
@@ -2248,6 +2252,9 @@ static void oot_build_free_view(Ctx *c, uint64_t view, uint64_t out) {
 #include "../vr/camera/events_host.c"   /* VR HOOK: the game's events in VR (talks, cutscenes) */
 #include "../vr/items/aim/third_person_aim_host.c"   /* VR HOOK: aiming in third person (its reticle) */
 #include "../vr/menu/wrist_host.c"   /* VR HOOK: the wrist check HUD's values, for the renderer */
+#include "../vr/items/gear/gestures_host.c"
+#include "../vr/input/swim_host.c"
+#include "../vr/input/climb_boost_host.c"
 #include "../vr/camera/view_host.c"
 #include "../vr/comfort/comfort_host.c"   /* VR HOOK: the Comfort Aids' vignette: what moves the view */
 #ifdef HOOKSHOT_VR_RESEARCH
