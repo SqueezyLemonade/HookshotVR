@@ -55,12 +55,15 @@
 #include "vk_texture.h"   // (texture_frame_no: the frame the arrow's effects are moved for, held_arrow.inc)
 
 namespace mkwvk::vr {
+bool codex_hammer_grip(int,uint32_t,float[12],int*);
 namespace {
 #include "math.inc"
 #include "arms_and_pose.inc"
 #include "rig_cache.inc"
 } // namespace
 #include "skin.inc"
+bool codex_hammer_model(uint64_t,uint64_t);
+std::shared_ptr<const std::vector<float>> codex_hammer_skin(const std::vector<float>&,V3,uint32_t);
 namespace {
 #include "../items/slingshot/sling_rig.inc"
 #include "../items/bow/bow_pose.inc"
@@ -224,3 +227,5 @@ void body_draw_report() {
 #include "../items/gear/equipment_skin.inc"
 #include "../items/bow/bow_solution.inc"
 } // namespace mkwvk::vr
+
+#include "hammer_render.inc"

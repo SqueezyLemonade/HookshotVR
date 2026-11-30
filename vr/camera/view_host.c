@@ -246,6 +246,7 @@ static int hos_oot_vr_view(Ctx *c, uint64_t view) {
     }
     hos_vr_detail = h.detail, hos_vr_foliage = h.foliage;
     oot_vr_note_selected_item(c);
+    physical_gear_frame(c);
     oot_vr_radial_frame(c);   /* (vr/menu/radial_host.c) */
     oot_vr_wrist_frame(c);    /* (the wrist check HUD's values: vr/menu/wrist_host.c) */
     oot_vr_camera_fade(c, h.mode == 1 && rx_option(902, 0));

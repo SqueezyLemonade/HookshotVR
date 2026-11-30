@@ -75,7 +75,7 @@ bool stepping = false;
 // decides and the buttons do not: one-handed gear the game itself holds (the bow, a drawn sword, a drawn shield) takes the
 // game's own fingers from its animation, wrapped on that item's grip; a bomb, which the game only holds overhead in both
 // hands, gets the mod's own grip: every finger curled until it rests on the ball, never through it.
-enum class Grip { buttons, game, ball };
+enum class Grip { buttons, game, ball, shaft };
 
 struct Hand {
     bool tracked;
@@ -128,6 +128,43 @@ float ball_curl(const float* p, const rig::Arm& A, int f, V3 axis, const float (
     // pressed into the knuckles) takes the curl that keeps it furthest out, not the most open one (it stuck straight out).
     float best = -2, closest = -.3f, closest_m = -1e9f;
     for (float curl = -.3f; curl <= 1.0f + 1e-4f; curl += .02f) {
+        const float m = margin(curl);
+        if (m >= 0) best = curl;
+        else if (best > -2) break;
+        if (m > closest_m) closest_m = m, closest = curl;
+    }
+    return best > -2 ? best : closest;
+}
+
+float shaft_curl(const float* p, const rig::Arm& A, int f, V3 axis, const float (&amount)[3], V3 centre, V3 shaft, float radius) {
+    V3 joint[4];
+    int n = 0;
+    for (int k = 0; k < 3; k++) {
+        const rig::Segment& g = A.finger[f][k];
+        if (g.slot < 0) break;
+        joint[n++] = point(p + g.slot * 12, v3(g.joint));
+    }
+    if (n < 2) return 0;
+    joint[n] = add(joint[n - 1], mul(sub(joint[n - 1], joint[n - 2]), .9f));   // (the tip: the last bone, about as long again)
+    const float clear = radius + kFingerSkin, scale = f == 0 ? .6f : 1.0f;
+    // (how far the finger, past its root, stays outside: the root itself does not move with the curl, so it is not counted)
+    const auto margin = [&](float curl) {
+        V3 q[4];
+        for (int i = 0; i <= n; i++) q[i] = joint[i];
+        for (int k = 0; k < n; k++) {   // (each segment turns about its own joint, carrying the rest of the finger)
+            const M3 r = axis_angle(axis, curl * amount[k] * scale);
+            for (int i = k + 1; i <= n; i++) q[i] = add(q[k], apply(r, sub(q[i], q[k])));
+        }
+        float m = 1e9f;
+        for (int i = 0; i < n; i++)
+            for (float t : {.33f, .67f, 1.0f})
+                m = std::min(m, length(perp(sub(add(q[i], mul(sub(q[i + 1], q[i]), t)), centre),shaft)) - clear);
+        return m;
+    };
+    // The most curl that stays outside, found from the open hand inwards. A finger already inside even open (the ball
+    // pressed into the knuckles) takes the curl that keeps it furthest out, not the most open one (it stuck straight out).
+    float best = -2, closest = -.3f, closest_m = -1e9f;
+    for (float curl = -.3f; curl <= 1.8f + 1e-4f; curl += .02f) {
         const float m = margin(curl);
         if (m >= 0) best = curl;
         else if (best > -2) break;
@@ -226,14 +263,27 @@ void solve_arm(float* p, const rig::Arm& A, const M3& S, V3 t_up, int side, cons
     const float relaxed[5] = {.10f, .10f, .14f, .18f, .22f};
     const float amount[3] = {.55f, .80f, .60f};
     for (int f = 0; f < 5; f++) {
+        V3 finger_axis=curl_axis;
+        if(h.grip==Grip::shaft&&f==0){
+            const rig::Segment&base=A.finger[0][0];const rig::Segment&mid=A.finger[0][1];const rig::Segment&end=A.finger[0][2];
+            if(base.slot>=0&&mid.slot>=0&&end.slot>=0){
+                const V3 root=point(p+base.slot*12,v3(base.joint));
+                const V3 middle=point(p+mid.slot*12,v3(mid.joint));
+                const V3 last=point(p+end.slot*12,v3(end.joint));
+                const V3 tip=add(last,mul(sub(last,middle),.9f));
+                const V3 toward=mul(perp(sub(tip,h.ball),h.a),-1.f);
+                finger_axis=unit(cross(sub(tip,root),toward),curl_axis);
+            }
+        }
         const float pressed = f == 0 ? h.squeeze * .45f : f == 1 ? h.trigger : h.squeeze;
         float curl = relaxed[f] + pressed * (1.0f - relaxed[f]);
         if (h.grip == Grip::ball) curl = ball_curl(p, A, f, curl_axis, amount, h.ball, h.ball_radius);
+        if (h.grip == Grip::shaft) curl = shaft_curl(p,A,f,finger_axis,amount,h.ball,h.a,h.ball_radius);
         for (int k = 0; k < 3; k++) {
             const rig::Segment& g = A.finger[f][k];
             if (g.slot < 0) continue;
             const V3 pivot = point(p + g.slot * 12, v3(g.joint));
-            turn_set(p, g.set, axis_angle(curl_axis, curl * amount[k] * (f == 0 ? .6f : 1.0f)), pivot);
+            turn_set(p, g.set, axis_angle(finger_axis, curl * amount[k] * (f == 0 ? .6f : 1.0f)), pivot);
         }
     }
 }
@@ -629,6 +679,19 @@ bool pose(float* p, const rig::Model& M, const LinkBody& body, V3 origin) {
                 const V3 palm = mul(gx, side ? -1.0f : 1.0f);   // (calibrated, as hookshot_vr_hands_world sends it)
                 h.grip = Grip::ball, h.ball_radius = r, h.trigger = 0, h.squeeze = 1;
                 h.ball = add(sub(v3(in.position), origin), mul(palm, .03f + r));
+            }
+            float hammer[12];int support=0;
+            if(codex_hammer_grip(side,body.pose_seq,hammer,&support)){
+                const Aff held=aff(hammer);
+                const V3 axis=column(held.r,2);
+                float along=support?std::clamp(support*.001f,.17f,.70f):.05f;
+                h.a=axis;
+                const V3 palm_normal=add(mul(column(held.r,0),.2588190451f),mul(column(held.r,1),.9659258263f));
+                h.c=unit(perp(palm_normal,h.a),R);h.f=cross(h.a,h.c);
+                h.grip=Grip::shaft;h.trigger=1;h.squeeze=1;h.ball_radius=.03f;
+                const V3 grip=sub(add(held.t,mul(axis,along)),origin);
+                h.ball=grip;
+                h.wrist=sub(sub(grip,mul(h.f,.065f)),mul(h.c,side?-.042f:.042f));
             }
         } else {
             h.grip = Grip::buttons;

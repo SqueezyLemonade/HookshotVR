@@ -1271,6 +1271,8 @@ static void npad_states(Ctx *c) {
         buttons = hos_oot_vr_menu_controls(buttons, stick); // (OoT VR: left stick click: the item quick select)
         uint64_t hos_vr_ocarina_controls(uint64_t buttons);   // VR HOOK (OoT VR: the ocarina's notes, start and stop as the
         buttons = hos_vr_ocarina_controls(buttons);           // game's own buttons, vr/items/ocarina/ocarina_host.c)
+        { uint64_t hos_vr_gear_controls(uint64_t); buttons=hos_vr_gear_controls(buttons); }
+        { uint64_t hos_vr_swim_dive_buttons(uint64_t); buttons=hos_vr_swim_dive_buttons(buttons); }
         hos_hid_buttons = buttons;   /* (cheats.c: the cheats' button conditions) */
         uint64_t axes = 0;
         uint64_t flight = 0;

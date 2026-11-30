@@ -73,6 +73,8 @@ static int vr_stick_jump(float x, float y, int64_t now) {
 typedef struct { uint32_t seq; int active, mode, move_head, level, height_cm, body_depth_cm; float q[4], p[3]; float lean,
                  tan_half_x, tan_half_y; int detail, foliage; } VrSwordHead;   /* (HookshotVrHead, vr/vk_vr.h) */
 int rx_vr_head(VrSwordHead *out);
+#include "climb_input.inc"
+#include "swim_input.inc"
 void rx_vr_sword_hand(int hand);
 int hos_vr_sword_drawn(void);
 int hos_vr_sword_draw(void);   /* (vr/items/sword/blade_hits.inc: the game's own draw asked, made on Link's next update) */
@@ -201,6 +203,22 @@ static void vr_swing_step(VrSwing *s, const HookshotVrHand *h, int hand, int fre
     if (!held) s->held_was = 0;
 }
 
+int hos_vr_ocarina_claims(int),hos_vr_ocarina_held(void);
+int rx_vr_ocarina_belt(float*),rx_vr_hands_world(float*);
+static int codex_hammer_other_grab(int side){
+ if(!rx_option(980,0))return 0;
+ if(hos_vr_ocarina_claims(side))return 1;
+ float belt[3],world[42];
+ if(rx_vr_ocarina_belt(belt)&&rx_vr_hands_world(world)&&world[21*side]>.5f){
+  float d=0;for(int k=0;k<3;k++){float a=world[21*side+1+k]-belt[k];d+=a*a;}
+  if(d<.18f*.18f)return 1;
+ }
+ return 0;
+}
+static int codex_hammer_menu_grab(const HookshotVrHand*h,int side){
+ VrSwordHead head;return rx_vr_head(&head)&&head.active&&vr_sword_reach(h,&head,side);
+}
+#include "hammer_input.inc"
 static volatile int vr_sword_holder = -1;
 int hos_vr_sword_holder(void) { return __atomic_load_n(&vr_sword_holder, __ATOMIC_RELAXED); }   /* (vr/items/sword/sword_host.c) */
 /* ---- Guarding with the sword in hand (VR tab Guard with the sword out, option 1000) -----------------------------------
@@ -219,7 +237,7 @@ static int vr_sword_guard_of(int holder) { return holder >= 0 && rx_option(1000,
    both, or with the slingshot selected the sword could not be taken at all), or it holds the shield beside the sword */
 static volatile int vr_sword_shoulder[2];
 int hos_vr_sword_claims(int hand) {
-    return hand >= 0 && hand < 2 && (hos_vr_sword_holder() == hand || __atomic_load_n(&vr_sword_shoulder[hand], __ATOMIC_RELAXED) ||
+    return hand >= 0 && hand < 2 && (hos_vr_hammer_holder()>=0 || hos_vr_sword_holder() == hand || __atomic_load_n(&vr_sword_shoulder[hand], __ATOMIC_RELAXED) ||
                                      __atomic_load_n(&vr_sword_guard_hand, __ATOMIC_RELAXED) == hand);
 }
 
@@ -477,13 +495,18 @@ static void vr_pad_read(uint64_t *raw, int32_t stick[4], int zone) {
     int hos_oot_vr_bow_grips(void), hos_vr_bomb_grips(void), hos_vr_hook_grips(void), hos_vr_stick_selected(void);
     int hos_vr_boomerang_grips(void);   /* (vr/items/boomerang: bit 0 the left grip is the boomerang's, bit 1 the right) */
     /* (first person, VR tab's Deku Sticks in the hands, the stick selected: the grips take it, vr_stick) */
-    const int stick_on = rx_option(930, 0) && hos_oot_vr_first_person() && hos_vr_stick_selected();
-    const int grips_owned = hos_oot_vr_bow_grips() || hos_vr_bomb_grips() || hos_vr_hook_grips();   /* (the bow's, the bombs', the hookshot's) */
+    int hos_vr_climb_active(void),hos_vr_native_carry_active(void);
+    const int climbing=hos_vr_climb_active()&&hos_oot_vr_first_person();
+    const int carrying=(rx_option(1014,0)||rx_option(1015,0)||rx_option(1016,0)||rx_option(1017,0)||rx_option(1018,0))&&hos_vr_native_carry_active();
+    const int swimming=hos_oot_vr_first_person()&&hos_vr_swim_active()&&hos_vr_swim_hands_empty();
+    const int stick_on = !climbing && !carrying && !swimming && rx_option(930, 0) && hos_oot_vr_first_person() && hos_vr_stick_selected();
+    const int grips_owned = climbing || swimming || carrying || hos_oot_vr_bow_grips() || hos_vr_bomb_grips() || hos_vr_hook_grips();   /* (the bow's, the bombs', the hookshot's) */
     /* (first person, VR tab's Sword from the back: a grip behind the shoulder takes the sword; that grip is the sword's then) */
     int hos_vr_radial_open(void), hos_oot_vr_bow_hand(void);
-    const int free = !menu && !rx_option(1, 0) && !hos_vr_radial_open();
+    const int free = !climbing && !carrying && !swimming && !menu && !rx_option(1, 0) && !hos_vr_radial_open();
     /* (not while a VR hand holds the Deku Stick: the game has one weapon out at a time) */
-    const int sword_hand = vr_sword(v.hand, rx_option(913, 0) && hos_oot_vr_first_person() && hos_vr_stick_holder() < 0, free,
+    const int hammer_hand=codex_hammer_input(v.hand,free&&hos_oot_vr_first_person()&&hos_vr_sword_holder()<0&&!hos_vr_ocarina_held(),now,raw);
+    const int sword_hand = vr_sword(v.hand, hammer_hand<0 && !climbing && !carrying && !swimming && rx_option(913, 0) && hos_oot_vr_first_person() && hos_vr_stick_holder() < 0, free,
                                     hos_oot_vr_bow_hand(), raw, now);
     /* (Sword attacks with the trigger: the sword hand's trigger is the sword's, not the game's lock-on or item) */
     if (sword_hand >= 0 && rx_option(915, 2) != 0) *raw &= ~(1ULL << (sword_hand ? HOS_PAD_RTRIGGER : HOS_PAD_LTRIGGER));
@@ -502,10 +525,10 @@ static void vr_pad_read(uint64_t *raw, int32_t stick[4], int zone) {
     /* (first person, VR tab's Ocarina in the hands: a grip at the belt takes it, held to the mouth it plays; while it plays,
        the notes own the triggers, the left controller's buttons, the grips and the right stick) */
     int ocarina_playing = 0;
-    const int ocarina_hand = vr_ocarina(v.hand, rx_option(980, 0) && hos_oot_vr_first_person(), free, raw, &ocarina_playing, now);
+    const int ocarina_hand = vr_ocarina(v.hand, !climbing && !swimming && !carrying && rx_option(980, 0) && hos_oot_vr_first_person(), free, raw, &ocarina_playing, now);
     /* (first person, VR tab's Bottles in the hands, a bottle selected: the grips take it, vr_bottle; not while the ocarina is
        in a hand or plays) */
-    const int bottle_on = rx_option(970, 0) && hos_oot_vr_first_person() && hos_vr_bottle_selected() && ocarina_hand < 0 &&
+    const int bottle_on = !climbing && !swimming && !carrying && rx_option(970, 0) && hos_oot_vr_first_person() && hos_vr_bottle_selected() && ocarina_hand < 0 &&
                           !ocarina_playing;
     const int bottle_hand = vr_bottle(v.hand, bottle_on, free, raw, now);
     /* (the stick or a bottle selected: a grip takes it, so no grip is a shoulder button while no hand holds it; once one
@@ -601,9 +624,22 @@ static void vr_pad_read(uint64_t *raw, int32_t stick[4], int zone) {
                 open ? "opens" : vr_open ? "closes" : "stays closed");
     }
 
+    if(hos_vr_hammer_grips_busy()){
+        *raw&=~((1ULL<<HOS_PAD_LSHOULDER)|(1ULL<<HOS_PAD_RSHOULDER)|(1ULL<<HOS_PAD_LTRIGGER)|(1ULL<<HOS_PAD_RTRIGGER));
+    }
     int32_t q[4];
     hos_filter_stick(a[0], a[1], zone, q);       /* (OoT VR: 2.2's paired dead zone, as its pads) */
     hos_filter_stick(a[2], a[3], zone, q + 2);
+    VrSwordHead motion_head={0};int tracked=rx_vr_head(&motion_head);
+    int allowed=tracked&&!menu&&!hookshot_menu&&!rx_vr_menu(0)&&!hos_vr_menu_now()&&!hos_vr_event_playing()&&!hos_vr_radial_open();
+    float pull[2]={0,0},swim[3]={0,0,0};
+    if(codex_climb_pull(&codex_climb_input,&v,motion_head.q,climbing&&allowed,now,pull)){
+        q[0]=(int32_t)(pull[0]*32767);q[1]=(int32_t)(pull[1]*32767);
+    }
+    {void hos_vr_climb_boost(int64_t,int64_t);hos_vr_climb_boost(codex_climb_input.jump_until,now);}
+    if(codex_swim_step(&codex_swim_input,&v,motion_head.q,swimming&&allowed,now,swim)&&hypotf((float)q[0],(float)q[1])<.15f*32767){q[0]=(int32_t)(swim[0]*32767);q[1]=(int32_t)(swim[1]*32767);}
+    {void hos_vr_swim_vertical(float,int64_t);hos_vr_swim_vertical(swim[2],now);}
+    if(swimming||climbing)*raw&=~((1ULL<<HOS_PAD_LSHOULDER)|(1ULL<<HOS_PAD_RSHOULDER)|(1ULL<<HOS_PAD_LTRIGGER)|(1ULL<<HOS_PAD_RTRIGGER));
     if (rx_option(16, 0)) q[2] = -q[2];
     if (rx_option(17, 0)) q[3] = -q[3];
     stick_max(stick, q);

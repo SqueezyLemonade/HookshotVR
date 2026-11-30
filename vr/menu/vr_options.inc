@@ -170,3 +170,8 @@
     int vr_vignette_turn = 0;   // the view turns without the head (the right stick, lock-on, a re-align)
     int vr_vignette_air = 0;    // Link is in the air (a jump, a fall)
     int vr_vignette_carried = 0;   // the game moves Link (a hookshot pull, knockback, a current, Epona)
+    int vr_physical_hammer=0; // opt-in physical controls, option1014
+    int vr_lens_gesture=0; // opt-in physical controls, option1015
+    int vr_physical_swimming=0; // opt-in physical controls, option1016
+    int vr_physical_climbing=0; // opt-in physical controls, option1017
+    int vr_iron_boots_shortcut=0; // opt-in physical controls, option1018

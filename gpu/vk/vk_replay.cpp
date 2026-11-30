@@ -9798,6 +9798,11 @@ void fill_replay_table(MkwVkRenderer& t) {
         if (id == 970) return opts.vr && opts.vr_mode == 1 && opts.vr_arms && opts.vr_bottle_hands;   // (OoT VR: bottles in the hands)
         if (id == 1005) return opts.vr_sword_hits;   // VR HOOK (OoT VR: Sword hits: 1 the VR blade, 0 the attack button, vr/items/sword/blade_hits.inc)
         if (id == 1009) return opts.vr_swing_arc;   // VR HOOK (OoT VR: Swing arc, cm at the blade tip, vr/items/sword/blade_hits.inc)
+        if (id == 1014) return opts.vr_physical_hammer;
+        if (id == 1015) return opts.vr_lens_gesture;
+        if (id == 1016) return opts.vr_physical_swimming;
+        if (id == 1017) return opts.vr_physical_climbing;
+        if (id == 1018) return opts.vr_iron_boots_shortcut;
         if (id == 1013) return opts.vr_swing_speed;   // VR HOOK (OoT VR: Swing speed, tenths of m/s at the blade tip)
         if (id == 1008) return opts.vr_draw_test;   // VR HOOK (OoT VR: Draw test: 0 Both, 1 Requests, 2 Switch, 3 Off)
         if (id == 1007) return opts.vr_hit_test;   // VR HOOK (OoT VR: Hit test: 0 Sword, 1 All, 2 Sword X, 3 All X)

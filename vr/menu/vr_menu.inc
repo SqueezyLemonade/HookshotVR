@@ -151,7 +151,12 @@ const VrmRow vrm_body[] = {
     VRM_ACTION("Calibrate wrists", vr_wrist_calibrate, kFP, "Calibrate"),
     VRM_STEP("Item wheel opens", vr_radial_place, kFP),
 };
-const VrmRow vrm_controls[] = {   // (Hookshot VR's own controls, first, each action and how it is done; then the game's buttons)
+const VrmRow vrm_controls[] = {
+    VRM_ONOFF("Physical hammer", vr_physical_hammer, kFP),
+    VRM_ONOFF("Lens gesture", vr_lens_gesture, kFP),
+    VRM_ONOFF("Physical swimming", vr_physical_swimming, kFP),
+    VRM_ONOFF("Physical climbing", vr_physical_climbing, kFP),
+    VRM_ONOFF("Iron Boots shortcut", vr_iron_boots_shortcut, kFP),
     VRM_INFO("Menu", "Hold left menu or Y"),
     VRM_STEP("Menu button", vr_menu_button, 0),
     VRM_INFO("Items wheel", "Left stick click"),

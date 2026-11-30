@@ -312,6 +312,7 @@ float held_ball_radius(int hand);
 /// (OoT VR) the VR hand holding the sword taken from the back (0 left, 1 right; hookshot_vr_sword_hand, from
 /// vr/input/controllers_host.c), or -1: none, or not told for a quarter of a second; -2: let go, the game still putting it away
 int sword_hand();
+bool codex_hammer_grip(int,uint32_t,float[12],int*);
 /// (OoT VR) whether the game guards: its ZL held (hookshot_vr_shield_guard, from vr/input/controllers_host.c every input
 /// read); false when not told for a quarter of a second. The held shield faces forward then (vr/items/gear/held_gear.inc)
 bool shield_guarding();
@@ -460,6 +461,7 @@ struct HookshotVrHands {
 #define HOOKSHOT_VR_EXPORT __attribute__((visibility("default")))
 #endif
 extern "C" {
+HOOKSHOT_VR_EXPORT void hookshot_vr_hammer_pose(const float*pose,int state);
 HOOKSHOT_VR_EXPORT int hookshot_vr_bow(float out[12]);
 HOOKSHOT_VR_EXPORT void hookshot_vr_bow_active(int active);
 HOOKSHOT_VR_EXPORT int hookshot_vr_hook_ray(int hand, float out[6]);

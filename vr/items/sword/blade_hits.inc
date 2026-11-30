@@ -92,7 +92,7 @@ static uint32_t vr_jump_attack(const VrBladeWeapon *w) {
         const char *e = vr_research_getenv("RX_VR_JUMP_ATTACK");
         if (e) sscanf(e, "%u,%u,%u", &v[0], &v[1], &v[2]);
     }
-    return w->attack == 101u ? v[2] : w->tip > 1.2f ? v[1] : v[0];   /* (the stick; the long swords; the rest) */
+    return w->attack == 116u ? 0 : w->attack == 101u ? v[2] : w->tip > 1.2f ? v[1] : v[0];   /* (the stick; the long swords; the rest) */
 }
 /* (AttackType is the game's enum index, not the rows' hash: the game's own slashes pass 13, 14, 15 (its combo, the last
    with direction 5) and 22, with direction 2 and mask 0, headset 22 Nov with the Kokiri Sword; the hashes were refused.
@@ -101,7 +101,7 @@ static uint32_t vr_jump_attack(const VrBladeWeapon *w) {
 #define kVrAtkSmall 13u           /* (one-handed slash, the combo's first) */
 #define kVrAtkLarge kVrAtkSmall   /* (two-handed: not seen yet) */
 #define kVrAtkStick 101u          /* (the game's own stick swing: AttackType 101, direction 2, headset 22 Nov 06:34) */
-#define kVrAtkHammer 0u
+#define kVrAtkHammer 116u /* verified guest AttackType table + Player hammer row */
 static const VrBladeWeapon kVrBladeWeapons[] = {
     {"Weapon_Sword_Kokiri", "Kokiri Sword", kVrAtkSmall, kVrAtkSmall, 0.08f, 0.53f, 0.04f},
     {"Weapon_Sword_Master", "Master Sword", kVrAtkSmall, kVrAtkSmall, 0.12f, 1.09f, 0.05f},
@@ -109,7 +109,7 @@ static const VrBladeWeapon kVrBladeWeapons[] = {
     {"Weapon_Sword_BrokenGiant", "broken Giant's Knife", kVrAtkLarge, kVrAtkLarge, 0.15f, 0.45f, 0.07f},
     {"Weapon_Sword_Biggoron", "Biggoron's Sword", kVrAtkLarge, kVrAtkLarge, 0.15f, 1.55f, 0.07f},
     {"Weapon_DekuStick", "Deku Stick", kVrAtkStick, kVrAtkStick, 0.05f, 0.82f, 0.05f},
-    {"Weapon_Hammer", "Megaton Hammer", kVrAtkHammer, kVrAtkHammer, 1.10f, 1.45f, 0.30f},
+    {"Weapon_Hammer", "Megaton Hammer", kVrAtkHammer, kVrAtkHammer, 1.00f, 1.10f, 0.32f},
 };
 #define kVrBladeWeaponCount ((int)(sizeof kVrBladeWeapons / sizeof *kVrBladeWeapons))
 static int vr_blade_weapon_of(const char *name) {
@@ -345,6 +345,7 @@ static struct {
 static volatile int64_t vr_link_update_at;
 int hos_vr_sword_drawn(void);   /* (vr/items/gear/equipment_host.c) */
 static volatile int vr_blade_draw_wanted, vr_stick_draw_wanted;
+int hos_vr_hammer_holder(void);
 int hos_vr_stick_holder(void);   /* (vr/input/controllers_host.c) */
 /* (vr/input/controllers_host.c vr_stick, any thread) the Deku Stick's slot drawn by the game's own per-slot draw,
    f_806d6820(Link's EquipmentUser, 1) (what f_80a63030 calls for each slot it draws), on Link's next update; always 1 */
@@ -590,7 +591,7 @@ static void vr_blade_stance(Ctx *c, uint64_t link) {
         const char *e = vr_research_getenv("RX_VR_SWORD_BATTLE");
         value = e && e[0] ? (float)atof(e) : kVrDrawnTimer;
     }
-    const int held = vr_blade_on() && (hos_vr_sword_holder() >= 0 || hos_vr_stick_holder() >= 0);
+    const int held = vr_blade_on() && (hos_vr_sword_holder() >= 0 || hos_vr_stick_holder() >= 0 || hos_vr_hammer_holder()>=0);
     if (value > 0 && held && vr_bomb_f(c, pc + 0x1528) < value) vr_bomb_put_f(c, pc + 0x1528, value);
     /* (the stance itself is asked at Link's SensorHit calc, after his AI: vr_blade_stance_calc) */
     __atomic_store_n(&vr_stance_want, held, __ATOMIC_RELAXED);
@@ -689,6 +690,7 @@ void hos_vr_action_request(Ctx *c) {
        But the stance's change from Sheathed is answered by his AI with his slash (slot 0 0x43, then 0x70: one draw slash
        a take, headset 05:42), so while a VR hand holds the sword those two are made his movement (0x28): no slash of
        his, the Blade's own hits only. Draw test Both or Rewrite) */
+    if (!ours && slot == 0) codex_climb_note(verb);
     const int mode = rx_option(1008, 0);
     if (!ours && (mode == 0 || mode == 1) && __atomic_load_n(&vr_stance_want, __ATOMIC_RELAXED)) {
         const uint32_t charge = vr_move_verb(0), spin = vr_move_verb(1);
@@ -850,6 +852,7 @@ static void vr_blade_lock_target(uint64_t actor) {
 /* (sword_host.c and vr/items/deku_stick/deku_stick_host.c: the weapon's own update while a VR hand holds it out, or the
    headless test's blade) the swing and the contact from this pose; origin and rot become the pose to place it at (the
    contact's while a hit is asked or on). */
+int codex_hammer_room_point(int,float,float[3],float[3]);
 static void vr_blade_weapon_update(Ctx *c, uint64_t actor, int hand, float origin[3], float rot[9]) {
     static VrStroke stroke;
     static uint64_t actor_was;
@@ -877,7 +880,7 @@ static void vr_blade_weapon_update(Ctx *c, uint64_t actor, int hand, float origi
     /* (the stroke from the blade in the room, when the hand is known: the headless test's blade is the world's) */
     const float along = fminf(w->tip, kVrStrokePoint);
     float p[3], axis[3];
-    if (!vr_blade_room(hand, along, p, axis))
+    if (!(w->attack==kVrAtkHammer ? codex_hammer_room_point(hand,along,p,axis) : vr_blade_room(hand, along, p, axis)))
         for (int k = 0; k < 3; k++) axis[k] = rot[3 * k + 2], p[k] = origin[k] + axis[k] * along;
     const float arc = (float)rx_option(1009, kVrStrokeArc) * 0.01f, speed = (float)rx_option(1013, kVrStrokeSpeed) * 0.1f;
     const VrStroke before = stroke;
@@ -887,6 +890,7 @@ static void vr_blade_weapon_update(Ctx *c, uint64_t actor, int hand, float origi
     if (changed > 0) vr_stroke_log.nearest = 1e9f, vr_stroke_log.outcome = 0, stroke_kind = vr_blade_kind(&stroke, axis);
     const int fresh = pose_at && now - pose_at < kVrWeaponFreshNs;
     float best_gap = 1e9f, bo[3], br[9];
+    memcpy(bo,origin,sizeof bo);memcpy(br,rot,sizeof br);
     char best_name[40] = "";
     uint64_t best_actor = 0;
     char inside[40] = "";   /* (a target hit and the blade not out of it yet: no new hit, kVrExitMargin) */

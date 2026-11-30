@@ -119,6 +119,7 @@ void hos_oot_vr_input(int32_t stick[4]) {
            most of all with Jump on right stick up, each jump tilting it further until the game culled the VR body, 17 Nov) */
         stick[3] = 0;
     }
+    if (hos_vr_climb_active()) return; /* Native wall coordinates, independent of head turns. */
     const int64_t seen = __atomic_load_n(&oot_vr_move_seen, __ATOMIC_ACQUIRE);
     if (!seen || hos_now_ns() - seen > 200000000LL) return;
     const uint32_t bits = __atomic_load_n(&oot_vr_move_yaw_bits, __ATOMIC_RELAXED);

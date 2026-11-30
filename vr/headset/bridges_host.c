@@ -311,3 +311,9 @@ void rx_vr_drawn(uint32_t seq, const float view[12]) {
 }
 #include "../items/ocarina/ocarina_bridges_host.c"   /* (the ocarina: its holding hand and its place on the VR belt) */
 #include "../items/item_get/item_get_bridges_host.c"   /* (an item get plays: the item in front of the headset) */
+
+void rx_vr_hammer_pose(const float*pose,int state){
+ static void(*fn)(const float*,int);static int looked;
+ if(!looked&&vk_module)fn=(void(*)(const float*,int))(void*)GetProcAddress(vk_module,"hookshot_vr_hammer_pose"),looked=1;
+ if(fn)fn(pose,state);
+}
